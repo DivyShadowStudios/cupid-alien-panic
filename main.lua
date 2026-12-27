@@ -1,5 +1,8 @@
 local player = {x = 480, y = 560, speed = 300}
-local alien = {x = 480, y = 120, speed = 120, direction = 1, alive = true}
+local aliens = {}
+local alienDirection = 1
+local alienSpeed = 70
+local wave = 1
 local bullets = {}
 local playerSprite
 local bulletSprite
@@ -14,6 +17,31 @@ function love.load()
   playerSprite = love.graphics.newImage("Sprites/player.png")
   bulletSprite = love.graphics.newImage("Sprites/bullet.png")
   alienSprite = love.graphics.newImage("Sprites/alien.png")
+
+  createWave()
+end
+
+function createWave()
+  aliens = {}
+
+  local columns = 8
+  local rows = 3
+
+  local spacingX = 80
+  local spacingY = 70
+
+  local startX = 160
+  local startY = 120
+
+  for row = 1, rows do
+    for col = 1, columns do
+      local alien = {x = startX + (col - 1) * spacingX, y = startY + (row - 1) * spacingY, alive = true, width = 64, height = 64}
+      table.insert(aliens, alien)
+    end
+  end
+
+  alienDirection = 1
+  alienSpeed = 70 + (wave - 1) * 15
 end
 
 function checkCollision(a, b)
@@ -31,13 +59,25 @@ function shoot()
 end
 
 function love.update(dt)
-  if alien.alive then
-    alien.x = alien.x + alien.speed * alien.direction * dt
+  local hitEdge = false
 
-    if alien.x >= 944 then
-      alien.direction = -1
-    elseif alien.x <= 16 then
-      alien.direction = 1
+  for _, alien in ipairs(aliens) do
+    if alien.alive then
+      alien.x = alien.x + alienSpeed * alienDirection * dt
+
+      if alien.x >= 928 or alien.x <= 32 then
+        hitEdge = true
+      end
+    end
+  end
+
+  if hitEdge then
+    alienDirection = -alienDirection
+
+    for _, alien in ipairs(aliens) do
+      if alien.alive then
+        alien.y = alien.y + 20
+      end
     end
   end
 
@@ -65,12 +105,34 @@ function love.update(dt)
   for i = #bullets, 1, -1 do
     local bullet = bullets[i]
 
-    local alienBox = {x = alien.x, y = alien.y, width = 64, height = 64}
+    for _, alien in ipairs(aliens) do
+      if alien.alive then
 
-    if alien.alive and checkCollision(bullet, alienBox) then
-      table.remove(bullets, i)
-      score = score + 100
-      alien.alive = false
+        local alienBox = {x = alien.x, y = alien.y, width = 64, height = 64}
+
+        if checkCollision(bullet, alienBox) then
+          table.remove(bullets, i)
+
+          alien.alive = false
+          score = score + 100
+
+          break
+        end
+
+      end
+    end
+
+    local aliveCount = 0
+
+    for _, alien in ipairs(aliens) do
+      if alien.alive then
+        aliveCount = aliveCount + 1
+      end
+    end
+
+    if aliveCount == 0 then
+      wave = wave + 1
+      createWave()
     end
   end
 
@@ -93,10 +155,13 @@ function love.draw()
     love.graphics.draw(bulletSprite, bullet.x, bullet.y, 0, 0.5, 0.5, 16, 16)
   end
 
-  if alien.alive then
-    love.graphics.draw(alienSprite, alien.x, alien.y, 0, 2, 2, 16, 16)
+  for _, alien in ipairs(aliens) do
+    if alien.alive then
+      love.graphics.draw(alienSprite, alien.x, alien.y, 0, 2, 2, 16, 16)
+    end
   end
 
   love.graphics.setColor(1, 1, 1)
   love.graphics.print("SCORE: " .. score, 20, 20)
+  love.graphics.print("WAVE: " .. wave, 20, 45)
 end
